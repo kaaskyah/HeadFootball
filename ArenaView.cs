@@ -26,6 +26,6 @@ public sealed class ArenaView : FrameworkElement
 
         }
         dc.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), (Point)match.Ball, Match.BallRadius, Match.BallRadius);
-
+                dc.DrawRectangle(Brushes.Gold, null, new Rect(16 + match.Elapsed * 100 % 900, 85, 24, 8));
     }
 }
