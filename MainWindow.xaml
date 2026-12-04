@@ -2,12 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HeadFootball"
-        Title="Head Football" Width="1000" Height="606"
+        Title="Head Football" Width="1000" Height="600"
         MinWidth="720" MinHeight="450" WindowStartupLocation="CenterScreen"
         Background="#09162E" Foreground="White" Focusable="True">
     <Viewbox Stretch="Uniform">
         <Grid Width="960" Height="540">
-
+            <local:ArenaView x:Name="Arena" />
             <TextBlock x:Name="Status" HorizontalAlignment="Center" Margin="0,18,0,0"
                        VerticalAlignment="Top" FontSize="22" Foreground="White" />
             <TextBlock Text="Логическое поле 960 × 540" HorizontalAlignment="Center" VerticalAlignment="Bottom"

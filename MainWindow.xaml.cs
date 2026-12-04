@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Status.Text = "Head Football";
+        Status.Text = "Поле и объекты";
+        Arena.DrawScene(new Match());
     }
 }
