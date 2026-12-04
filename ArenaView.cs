@@ -23,9 +23,10 @@ public sealed class ArenaView : FrameworkElement
             Match.Player player = match.Players[i];
             dc.DrawRectangle(i == 0 ? Brushes.DeepSkyBlue : Brushes.HotPink, null,
                 new Rect(player.X - 20, player.Y - 82, 40, 82));
-
+                        dc.DrawLine(new Pen(Brushes.White, 3), new Point(player.X, player.Y - 68),
+                new Point(player.X + player.Facing * 22, player.Y - 68));
         }
         dc.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), (Point)match.Ball, Match.BallRadius, Match.BallRadius);
-                dc.DrawRectangle(Brushes.Gold, null, new Rect(16 + match.Elapsed * 100 % 900, 85, 24, 8));
+
     }
 }
