@@ -36,6 +36,7 @@ internal sealed class Match
 
     public Player[] Players { get; } = [new(), new()];
     public int[] Goals { get; } = [0, 0];
+    public double Seconds { get; private set; } = 90;
     public int? Scorer { get; private set; }
     public Vector Ball { get; private set; }
     public bool Kickoff => delay > 0 && Scorer is null;
@@ -58,6 +59,10 @@ internal sealed class Match
                 ResetPositions();
             return;
         }
+
+        Seconds = Math.Max(0, Seconds - dt);
+        if (Seconds == 0)
+            return;
 
         Player left = Players[0];
         Player right = Players[1];
