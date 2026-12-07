@@ -6,6 +6,7 @@ internal readonly record struct Controls(int Direction, bool Jump, bool KickPres
 
 internal sealed class Match
 {
+    private enum GoalEntry { Field, Mouth, Behind }
 
     public const int Width = 960;
     public const int Height = 540;
@@ -20,6 +21,8 @@ internal sealed class Match
     private const double TorsoRadius = 17;
     private const double PlayerGap = 40;
     private const double KickDuration = 0.24;
+    private const double KickoffDelay = 0.75;
+    private const double GoalDelay = 0.95;
     private const double BallPhysicsStep = 1.0 / 240;
 
     public sealed class Player
@@ -32,9 +35,14 @@ internal sealed class Match
     }
 
     public Player[] Players { get; } = [new(), new()];
+    public int[] Goals { get; } = [0, 0];
+    public int? Scorer { get; private set; }
     public Vector Ball { get; private set; }
+    public bool Kickoff => delay > 0 && Scorer is null;
 
+    private readonly GoalEntry[] goalEntries = new GoalEntry[2];
     private Vector velocity;
+    private double delay;
 
     public Match()
     {
@@ -43,6 +51,13 @@ internal sealed class Match
 
     public void Step(double dt, Controls first, Controls second)
     {
+        if (delay > 0)
+        {
+            delay = Math.Max(0, delay - dt);
+            if (delay == 0 && Scorer is not null)
+                ResetPositions();
+            return;
+        }
 
         Player left = Players[0];
         Player right = Players[1];
@@ -58,6 +73,7 @@ internal sealed class Match
         double ballStep = dt / steps;
         for (int step = 0; step < steps; step++)
         {
+            Vector previousBall = Ball;
             velocity.Y += Gravity * ballStep;
             Ball += velocity * ballStep;
 
@@ -68,10 +84,88 @@ internal sealed class Match
                 BounceFrom(TorsoCenter(player), TorsoRadius, motion, 0.52);
             }
 
+            BounceFrom(new Vector(LeftGoal, GoalTop), 5, default, 0.82);
+            BounceFrom(new Vector(RightGoal, GoalTop), 5, default, 0.82);
+            BounceFromGoalNet(previousBall, LeftGoal, -1);
+            BounceFromGoalNet(previousBall, RightGoal, 1);
             BoundBall(ballStep);
 
+            if (CrossedGoal(previousBall, LeftGoal, -1))
+            {
+                Score(1);
+                break;
+            }
+            if (CrossedGoal(previousBall, RightGoal, 1))
+            {
+                Score(0);
+                break;
+            }
+            if (Ball.Y >= Ground - BallRadius &&
+                (Ball.X + BallRadius <= LeftGoal || Ball.X - BallRadius >= RightGoal))
+            {
+                ResetPositions();
+                break;
+            }
         }
     }
+
+    private void BounceFromGoalNet(Vector previous, double line, int direction)
+    {
+        int index = direction < 0 ? 0 : 1;
+        double previousDepth = (previous.X - line) * direction;
+        double depth = (Ball.X - line) * direction;
+        bool throughMouth = goalEntries[index] == GoalEntry.Mouth && previousDepth < BallRadius;
+        if (goalEntries[index] == GoalEntry.Field && previousDepth <= 0 && depth >= 0 && depth > previousDepth)
+        {
+            double progress = -previousDepth / (depth - previousDepth);
+            throughMouth = InsideGoal(previous.Y + (Ball.Y - previous.Y) * progress);
+        }
+        // The net can flex behind a legitimate shot while the whole ball crosses the goal line.
+        if (throughMouth && InsideGoal(previous.Y) && InsideGoal(Ball.Y))
+            return;
+
+        Vector position = Ball;
+        GoalNet.Bounce(ref position, ref velocity, previous, line, direction);
+        Ball = position;
+    }
+
+    private bool CrossedGoal(Vector previous, double line, int direction)
+    {
+        int index = direction < 0 ? 0 : 1;
+        double previousDepth = (previous.X - line) * direction;
+        double depth = (Ball.X - line) * direction;
+        GoalEntry entry = goalEntries[index];
+
+        // A return from behind the goal cannot count as a fresh entry through its mouth.
+        if (previousDepth >= BallRadius)
+            entry = GoalEntry.Behind;
+        if (previousDepth <= -BallRadius || depth <= -BallRadius)
+            entry = GoalEntry.Field;
+        else if (previousDepth >= 0 && depth < 0 && entry == GoalEntry.Field)
+            entry = GoalEntry.Behind;
+
+        double HeightAt(double crossingDepth)
+        {
+            double progress = (crossingDepth - previousDepth) / (depth - previousDepth);
+            return previous.Y + (Ball.Y - previous.Y) * progress;
+        }
+
+        // Remember entry through the actual opening, before waiting for the whole ball to cross.
+        if (entry == GoalEntry.Field && previousDepth <= 0 && depth >= 0 && depth > previousDepth)
+            entry = InsideGoal(HeightAt(0)) ? GoalEntry.Mouth : GoalEntry.Behind;
+        if (depth > 0 && !InsideGoal(Ball.Y))
+            entry = GoalEntry.Behind;
+
+        bool goal = entry == GoalEntry.Mouth && previousDepth < BallRadius &&
+            depth >= BallRadius && depth > previousDepth && InsideGoal(HeightAt(BallRadius));
+        if (depth >= BallRadius)
+            entry = GoalEntry.Behind;
+        goalEntries[index] = entry;
+        return goal;
+    }
+
+    private static bool InsideGoal(double height) =>
+        height - BallRadius >= GoalTop && height + BallRadius <= Ground;
 
     private void ResetPositions()
     {
@@ -85,6 +179,16 @@ internal sealed class Match
         }
         Ball = new Vector(Width / 2, Ground - 116);
         velocity = default;
+        Array.Fill(goalEntries, GoalEntry.Field);
+        Scorer = null;
+        delay = KickoffDelay;
+    }
+
+    private void Score(int player)
+    {
+        Goals[player]++;
+        Scorer = player;
+        delay = GoalDelay;
     }
 
     private static void Move(Player player, Controls input, double dt)

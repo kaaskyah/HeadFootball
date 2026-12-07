@@ -10,7 +10,7 @@
             <local:ArenaView x:Name="Arena" />
             <TextBlock x:Name="Status" HorizontalAlignment="Center" Margin="0,18,0,0"
                        VerticalAlignment="Top" FontSize="22" Foreground="White" />
-            <TextBlock Text="A/D · W     |     ←/→ · ↑" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            <TextBlock Text="A/D · W     |     ←/→ · ↑     |     Space / Enter · удар     |     R · заново" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                        Margin="0,0,0,20" Foreground="White" FontSize="14" />
         </Grid>
     </Viewbox>

@@ -90,6 +90,6 @@ public partial class MainWindow : Window
     private void Draw()
     {
         Arena.DrawScene(match);
-        Status.Text = "Матч-открытие";
+        Status.Text = $"{match.Goals[0]} : {match.Goals[1]}   ·   {(match.Scorer is null ? "Матч" : "ГОЛ!")}";
     }
 }

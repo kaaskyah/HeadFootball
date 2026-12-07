@@ -17,7 +17,13 @@ public sealed class ArenaView : FrameworkElement
         dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(9, 22, 46)), null, new Rect(0, 0, 960, 540));
         dc.DrawRectangle(Brushes.DarkGreen, null, new Rect(0, Match.Ground, 960, 89));
         dc.DrawLine(new Pen(Brushes.White, 2), new Point(0, Match.Ground), new Point(960, Match.Ground));
-
+                foreach ((double line, int direction) in new[] { ((double)Match.LeftGoal, -1), ((double)Match.RightGoal, 1) })
+        {
+            Vector[] outline = GoalNet.Outline(line, direction);
+            for (int i = 1; i < outline.Length; i++)
+                dc.DrawLine(new Pen(Brushes.White, 3), (Point)outline[i - 1], (Point)outline[i]);
+            dc.DrawEllipse(Brushes.White, null, new Point(line, Match.GoalTop), 5, 5);
+        }
         for (int i = 0; i < match.Players.Length; i++)
         {
             Match.Player player = match.Players[i];
