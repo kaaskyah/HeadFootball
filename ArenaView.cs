@@ -13,7 +13,10 @@ public sealed class ArenaView : FrameworkElement
     private static readonly Dictionary<string, SolidColorBrush> Palette = [];
     private static readonly (BitmapSource Back, BitmapSource Front) GoalLayers = SplitGoal();
     private readonly BitmapSource[][] players = Footballer.All.Select(player => LoadFrames(player.Asset)).ToArray();
+    private readonly BitmapSource[][] shooters = Footballer.All.Select(player => LoadFrames(player.Asset + "-penalty")).ToArray();
+    private readonly BitmapSource[][] keepers = [LoadFrames("cherchesov"), LoadFrames("akinfeev")];
     private readonly DrawingGroup field;
+    private readonly DrawingGroup penaltyField;
     private readonly DrawingGroup goalForeground = CacheGoalForeground();
     private readonly DrawingGroup ballSprite = CreateBallSprite();
     private readonly DrawingVisual visual = new();
@@ -21,7 +24,8 @@ public sealed class ArenaView : FrameworkElement
     public ArenaView()
     {
         BitmapSource stadium = LoadTexture("stadium");
-        field = CacheScene(stadium);
+        field = CacheScene(stadium, false);
+        penaltyField = CacheScene(stadium, true);
         AddVisualChild(visual);
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
         RenderOptions.SetEdgeMode(visual, EdgeMode.Aliased);
@@ -32,9 +36,20 @@ public sealed class ArenaView : FrameworkElement
     protected override Visual GetVisualChild(int index) =>
         index == 0 ? visual : throw new ArgumentOutOfRangeException(nameof(index));
 
-    internal void DrawScene(Match match, int firstCharacter = 0, int secondCharacter = 1)
+    internal void DrawScene(Match match, PenaltyGame? series, int firstCharacter = 0, int secondCharacter = 1)
     {
+        BitmapScalingMode scaling = series is null ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality;
+        if (RenderOptions.GetBitmapScalingMode(this) != scaling)
+            RenderOptions.SetBitmapScalingMode(this, scaling);
+
         using DrawingContext dc = visual.RenderOpen();
+        if (series is not null)
+        {
+            dc.DrawDrawing(penaltyField);
+            DrawPenalty(dc, series, firstCharacter, secondCharacter);
+            return;
+        }
+
         dc.DrawDrawing(field);
         for (int i = 0; i < match.Players.Length; i++)
         {
@@ -42,9 +57,53 @@ public sealed class ArenaView : FrameworkElement
             int character = i == 0 ? firstCharacter : secondCharacter;
             DrawSprite(dc, players[character][player.Frame], player.Facing < 0, player.X, player.Y, 1, 94);
         }
+
         DrawBall(dc, match.Ball.X, match.Ball.Y, 1);
         dc.DrawDrawing(goalForeground);
     }
+
+    private void DrawPenalty(DrawingContext dc, PenaltyGame series, int firstCharacter, int secondCharacter)
+    {
+        Point position = series.KeeperPosition;
+        DrawSprite(dc, keepers[series.Keeper][series.KeeperFrame], series.MirrorKeeper,
+            position.X, position.Y, PenaltyGame.KeeperScale, PenaltyGame.KeeperBaseline);
+
+        double progress = series.Approach;
+        double shooterX = 385 + 73 * progress;
+        double shooterY = 458 - 23 * progress;
+        int shooter = series.Shooter == 0 ? firstCharacter : secondCharacter;
+        DrawSprite(dc, shooters[shooter][series.ShooterFrame], false,
+            shooterX, shooterY, PenaltyGame.ShooterScale +
+                (PenaltyGame.ShooterStrikeScale - PenaltyGame.ShooterScale) * progress, 92);
+
+        Point spot = PenaltyGame.Spot;
+        if (series.State == PenaltyGame.Phase.Aim)
+            DrawTimingRing(dc, spot, series.Pulse, TimingBrush(series.AimAccuracy));
+        DrawBall(dc, series.BallPosition.X, series.BallPosition.Y, series.BallScale);
+    }
+
+    private static void DrawTimingRing(DrawingContext dc, Point center, double pulse, Brush color)
+    {
+        const int pixel = 2;
+        int width = (int)Math.Round((22 + 19 * pulse) / pixel) * pixel;
+        int height = (int)Math.Round((7 + 7 * pulse) / pixel) * pixel;
+        for (int y = -height - pixel; y < height + pixel; y += pixel)
+        for (int x = -width - pixel; x < width + pixel; x += pixel)
+        {
+            double dx = x + pixel / 2.0, dy = y + pixel / 2.0;
+            bool Inside(int rx, int ry) => dx * dx / (rx * rx) + dy * dy / (ry * ry) <= 1;
+            if (!Inside(width, height) || Inside(width - pixel, height - pixel))
+                continue;
+            dc.DrawRectangle(color, null, new Rect(center.X + x, center.Y + y, pixel, pixel));
+        }
+    }
+
+    internal static Brush TimingBrush(PenaltyGame.Accuracy accuracy) => Paint(accuracy switch
+    {
+        PenaltyGame.Accuracy.Clean => "#00F084",
+        PenaltyGame.Accuracy.Inaccurate => "#FFD300",
+        _ => "#FF0045"
+    });
 
     private static void DrawSprite(DrawingContext dc, BitmapSource sprite, bool mirror,
         double x, double y, double scale, int baseline)
@@ -95,13 +154,22 @@ public sealed class ArenaView : FrameworkElement
         }).ToArray();
     }
 
-    private static DrawingGroup CacheScene(BitmapSource stadium)
+    private static DrawingGroup CacheScene(BitmapSource stadium, bool penalty)
     {
         var scene = new DrawingGroup();
         using (DrawingContext dc = scene.Open())
         {
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, Match.Width, Match.Height)));
-            DrawMatchPitch(dc, stadium);
+            if (penalty)
+            {
+                dc.DrawImage(stadium, new Rect(0, -89, Match.Width, 326));
+                DrawPenaltyPitch(dc);
+                FrontGoal(dc);
+            }
+            else
+            {
+                DrawMatchPitch(dc, stadium);
+            }
             dc.Pop();
         }
         scene.Freeze();
@@ -184,6 +252,36 @@ public sealed class ArenaView : FrameworkElement
         }
         scene.Freeze();
         return scene;
+    }
+
+    private static void DrawPenaltyPitch(DrawingContext dc)
+    {
+        const int top = 236;
+        dc.DrawImage(LoadTexture("pitch-penalty"), new Rect(0, top, Match.Width, Match.Height - top));
+
+        int left = PenaltyGame.Center - PenaltyGame.GoalWidth / 2;
+        int right = PenaltyGame.Center + PenaltyGame.GoalWidth / 2;
+        const string line = "#ACC99B";
+        Rect(dc, 0, PenaltyGame.GoalLine, Match.Width, 2, line);
+        Polygon(dc, line, new Point(left - 49, PenaltyGame.GoalLine),
+            new Point(left - 46, PenaltyGame.GoalLine), new Point(left - 130, 346), new Point(left - 134, 346));
+        Polygon(dc, line, new Point(right + 46, PenaltyGame.GoalLine),
+            new Point(right + 49, PenaltyGame.GoalLine), new Point(right + 134, 346), new Point(right + 130, 346));
+        Rect(dc, left - 134, 345, right - left + 268, 3, line);
+        Rect(dc, PenaltyGame.Spot.X - 3, PenaltyGame.Spot.Y, 6, 2, line);
+
+    }
+
+    private static void FrontGoal(DrawingContext dc)
+    {
+        int left = PenaltyGame.Center - PenaltyGame.GoalWidth / 2;
+        BitmapSource goal = LoadTexture("goal-penalty");
+        // Map the opening between the white posts, not the transparent image canvas, to 7.32 : 2.44.
+        var opening = new Rect(156, 96, 1860, 604);
+        double sx = PenaltyGame.GoalWidth / opening.Width;
+        double sy = PenaltyGame.GoalHeight / opening.Height;
+        dc.DrawImage(goal, new Rect(left - opening.X * sx, PenaltyGame.Crossbar - opening.Y * sy,
+            goal.PixelWidth * sx, goal.PixelHeight * sy));
     }
 
     private static void Polygon(DrawingContext dc, string color, Point start, params Point[] points)
@@ -276,3 +374,45 @@ public sealed class PixelFrame : Decorator
     }
 }
 
+public sealed class PenaltyMark : FrameworkElement
+{
+    public bool? Outcome { get; private set; }
+    public bool IsCurrent { get; private set; }
+
+    public PenaltyMark()
+    {
+        Width = Height = 22;
+        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+    }
+
+    internal void Update(bool? outcome, bool current)
+    {
+        if (Outcome == outcome && IsCurrent == current)
+            return;
+        Outcome = outcome;
+        IsCurrent = current;
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        Brush fill = ArenaView.Paint(Outcome switch { true => "#00DD00", false => "#FF2020", _ => "#010056" });
+        Brush border = Outcome is not null ? fill : ArenaView.Paint(IsCurrent ? "#FFFFFF" : "#255BFF");
+        dc.DrawRectangle(border, null, new Rect(0, 0, 22, 22));
+        dc.DrawRectangle(fill, null, new Rect(2, 2, 18, 18));
+        Brush white = ArenaView.Paint("#FFFFFF");
+        if (Outcome == true)
+        {
+            foreach ((int x, int y) in new[] { (3, 9), (5, 11), (7, 13), (9, 11), (11, 9), (13, 7), (15, 5) })
+                dc.DrawRectangle(white, null, new Rect(x, y, 4, 4));
+        }
+        else if (Outcome == false)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                dc.DrawRectangle(white, null, new Rect(4 + i * 2, 4 + i * 2, 4, 4));
+                dc.DrawRectangle(white, null, new Rect(14 - i * 2, 4 + i * 2, 4, 4));
+            }
+        }
+    }
+}

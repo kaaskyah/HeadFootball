@@ -107,6 +107,41 @@
                 </Grid>
             </local:PixelFrame>
 
+            <Grid x:Name="PenaltyScoreboard" Width="416" Height="92" Visibility="Collapsed"
+                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
+                  Background="{StaticResource NightBlue}" IsHitTestVisible="False">
+                <Canvas>
+                    <TextBlock x:Name="PenaltyTitle" Canvas.Top="0" Width="416" Text="ПЕНАЛЬТИ"
+                               FontSize="16" TextAlignment="Center" />
+                    <Polygon Canvas.Left="152" Canvas.Top="28" Fill="#255BFF"
+                             Points="24,0 88,0 88,4 100,4 100,8 108,8 108,16 112,16 112,44 108,44 108,52 100,52 100,56 88,56 88,60 24,60 24,56 12,56 12,52 4,52 4,44 0,44 0,16 4,16 4,8 12,8 12,4 24,4"
+                             RenderOptions.EdgeMode="Aliased" />
+                    <Polygon Canvas.Left="156" Canvas.Top="32" Fill="{StaticResource ElectricBlue}"
+                             Points="24,0 80,0 80,4 92,4 92,8 100,8 100,16 104,16 104,36 100,36 100,44 92,44 92,48 80,48 80,52 24,52 24,48 12,48 12,44 4,44 4,36 0,36 0,16 4,16 4,8 12,8 12,4 24,4"
+                             RenderOptions.EdgeMode="Aliased" />
+                    <Viewbox Canvas.Left="168" Canvas.Top="40" Width="80" Height="36"
+                             Stretch="Uniform" StretchDirection="DownOnly">
+                        <TextBlock x:Name="PenaltyScore" Text="0:0" FontSize="24" />
+                    </Viewbox>
+                    <local:PixelFrame Canvas.Left="0" Canvas.Top="24" Width="156" Height="64" Variant="4">
+                        <StackPanel Margin="8,8,8,6">
+                            <Viewbox Height="20" Stretch="Uniform" StretchDirection="DownOnly">
+                                <TextBlock x:Name="PenaltyLeftName" FontSize="16" />
+                            </Viewbox>
+                            <UniformGrid x:Name="LeftPenaltyAttempts" Columns="5" Width="130" Height="22" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </local:PixelFrame>
+                    <local:PixelFrame Canvas.Left="260" Canvas.Top="24" Width="156" Height="64" Variant="5">
+                        <StackPanel Margin="8,8,8,6">
+                            <Viewbox Height="20" Stretch="Uniform" StretchDirection="DownOnly">
+                                <TextBlock x:Name="PenaltyRightName" FontSize="16" />
+                            </Viewbox>
+                            <UniformGrid x:Name="RightPenaltyAttempts" Columns="5" Width="130" Height="22" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </local:PixelFrame>
+                </Canvas>
+            </Grid>
+
             <local:PixelFrame x:Name="StatusBadge" HorizontalAlignment="Center" VerticalAlignment="Top"
                               Margin="0,70,0,0" MinWidth="124" Height="27">
                 <TextBlock x:Name="Status" Margin="13,0,13,3" FontSize="10"
@@ -144,7 +179,9 @@
                         <TextBlock Text="01  МАТЧ 1 НА 1" Style="{StaticResource Caption}"
                                    Foreground="{StaticResource Cyan}" Margin="2,16,0,7" />
                         <Button Content="Играть вдвоём" Tag="MatchLocal" Click="ChooseMode" />
-
+                        <TextBlock Text="02  СЕРИЯ ПЕНАЛЬТИ" Style="{StaticResource Caption}"
+                                   Foreground="{StaticResource Magenta}" Margin="2,12,0,7" />
+                        <Button Content="По очереди · вратарь авто" Tag="PenaltyLocal" Click="ChooseMode" />
                     </StackPanel>
                 </local:PixelFrame>
                 <local:PixelFrame x:Name="CharacterSelectionPanel" Margin="0,8,0,0"

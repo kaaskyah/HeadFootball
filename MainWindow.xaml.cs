@@ -9,7 +9,8 @@ namespace HeadFootball;
 
 public partial class MainWindow : Window
 {
-    private enum Screen { Menu, Match, Result }
+    private enum Screen { Menu, Match, Penalty, Result }
+    private enum Mode { MatchLocal, PenaltyLocal }
 
     private const double StepTime = 1.0 / 120;
     private readonly HashSet<Key> held = [];
@@ -17,9 +18,12 @@ public partial class MainWindow : Window
     private readonly int[] characters = [0, 1];
     private readonly List<(Border First, Border Second)> characterCursors = [];
     private readonly List<Button> characterButtons = [];
+    private readonly List<PenaltyMark>[] penaltyMarks = [[], []];
     private int selectionPlayer;
     private Screen screen;
+    private Mode mode;
     private Match match = new();
+    private PenaltyGame? penalties;
     private TimeSpan? lastFrame;
     private double timeToSimulate;
 
@@ -33,6 +37,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         BuildCharacterGrid();
+        BuildPenaltyMarks();
         ShowMenu();
         CompositionTarget.Rendering += RenderFrame;
     }
@@ -80,7 +85,7 @@ public partial class MainWindow : Window
             ShowMenu();
             e.Handled = true;
         }
-        else if (screen is Screen.Match && IsControl(e.Key))
+        else if (screen is Screen.Match or Screen.Penalty && IsControl(e.Key))
         {
             if (!e.IsRepeat && held.Add(e.Key))
                 pressed.Add(e.Key);
@@ -92,7 +97,7 @@ public partial class MainWindow : Window
     {
         base.OnPreviewKeyUp(e);
         held.Remove(e.Key);
-        if (screen is Screen.Match && IsControl(e.Key))
+        if (screen is Screen.Match or Screen.Penalty && IsControl(e.Key))
             e.Handled = true;
     }
 
@@ -111,13 +116,16 @@ public partial class MainWindow : Window
     private Controls ReadControls(Key left, Key right, Key jump, Key kick) =>
         new(Direction(left, right), pressed.Contains(jump), pressed.Contains(kick));
 
+    private PenaltyGame.Input ReadPenalty(Key left, Key right, Key action) =>
+        new(Direction(left, right), pressed.Contains(action));
+
     private void RenderFrame(object? sender, EventArgs e)
     {
         TimeSpan now = ((RenderingEventArgs)e).RenderingTime;
         if (lastFrame == now)
             return;
 
-        if (IsActive && lastFrame is TimeSpan previous && screen is Screen.Match)
+        if (IsActive && lastFrame is TimeSpan previous && screen is Screen.Match or Screen.Penalty)
         {
             timeToSimulate += Math.Clamp((now - previous).TotalSeconds, 0, 0.10);
             while (timeToSimulate >= StepTime)
@@ -133,18 +141,61 @@ public partial class MainWindow : Window
 
     private void Advance()
     {
-        if (screen != Screen.Match)
-            return;
-        match.Step(StepTime, ReadControls(Key.A, Key.D, Key.W, Key.Space),
-            ReadControls(Key.Left, Key.Right, Key.Up, Key.Enter));
-        if (match.Seconds <= 0)
-            Finish();
+        if (screen == Screen.Match)
+        {
+            match.Step(StepTime, ReadControls(Key.A, Key.D, Key.W, Key.Space),
+                ReadControls(Key.Left, Key.Right, Key.Up, Key.Enter));
+            if (match.Seconds <= 0)
+            {
+                if (match.Goals[0] == match.Goals[1])
+                    StartPenalties();
+                else
+                    Finish(match.Goals[0] > match.Goals[1] ? 0 : 1);
+            }
+        }
+        else if (screen == Screen.Penalty && penalties is not null)
+        {
+            penalties.Step(StepTime, ReadPenalty(Key.A, Key.D, Key.Space),
+                ReadPenalty(Key.Left, Key.Right, Key.Enter));
+            if (penalties.Winner is int winner)
+                Finish(winner);
+        }
     }
 
     private void Draw()
     {
-        Arena.DrawScene(match, characters[0], characters[1]);
-        Scoreboard.Visibility = Visibility.Visible;
+        Arena.DrawScene(match, penalties, characters[0], characters[1]);
+        Scoreboard.Visibility = penalties is null ? Visibility.Visible : Visibility.Collapsed;
+        PenaltyScoreboard.Visibility = penalties is null ? Visibility.Collapsed : Visibility.Visible;
+
+        if (penalties is PenaltyGame series)
+        {
+            PenaltyLeftName.Text = PlayerName(0).ToUpperInvariant();
+            PenaltyRightName.Text = PlayerName(1).ToUpperInvariant();
+            PenaltyScore.Text = $"{series.Goals[0]}:{series.Goals[1]}";
+            // Keep the last kick visible through feedback; extra rounds use the next block of five slots.
+            int currentAttempt = series.Attempts[series.Shooter] -
+                (series.State == PenaltyGame.Phase.Feedback ? 1 : 0);
+            int first = Math.Max(0, currentAttempt) / PenaltyGame.RegularAttempts * PenaltyGame.RegularAttempts;
+            PenaltyTitle.Text = first == 0 ? "ПЕНАЛЬТИ" : "ДУЭЛЬ";
+            for (int player = 0; player < 2; player++)
+            {
+                IReadOnlyList<bool> history = series.ShotHistory(player);
+                for (int slot = 0; slot < PenaltyGame.RegularAttempts; slot++)
+                {
+                    int index = first + slot;
+                    bool? result = index < history.Count ? history[index] : null;
+                    bool current = series.Winner is null && series.State != PenaltyGame.Phase.Feedback &&
+                        series.Shooter == player && index == series.Attempts[player];
+                    penaltyMarks[player][slot].Update(result, current);
+                }
+            }
+            StatusBadge.Visibility = Visibility.Collapsed;
+            LeftHelp.Text = series.Shooter == 0 ? "A/D сторона  Space удар" : "Вратарь · автоматически";
+            RightHelp.Text = series.Shooter == 1 ? "←/→ сторона  Enter удар" : "Вратарь · автоматически";
+            return;
+        }
+
         LeftRole.Text = "ИГРОК 1";
         RightRole.Text = "ИГРОК 2";
         LeftName.Text = PlayerName(0).ToUpperInvariant();
@@ -168,6 +219,18 @@ public partial class MainWindow : Window
     }
 
     private string PlayerName(int player) => Footballer.All[characters[player]].Name;
+
+    private void BuildPenaltyMarks()
+    {
+        var rows = new[] { LeftPenaltyAttempts, RightPenaltyAttempts };
+        for (int player = 0; player < rows.Length; player++)
+        for (int slot = 0; slot < PenaltyGame.RegularAttempts; slot++)
+        {
+            var mark = new PenaltyMark { HorizontalAlignment = HorizontalAlignment.Center };
+            rows[player].Children.Add(mark);
+            penaltyMarks[player].Add(mark);
+        }
+    }
 
     private void BuildCharacterGrid()
     {
@@ -253,7 +316,7 @@ public partial class MainWindow : Window
             characterCursors[i].Second.BorderBrush = characters[1] == i ? ArenaView.Paint("#FF51A2") : Brushes.Transparent;
         }
         Matchup.Text = $"{PlayerName(0)} против {PlayerName(1)}";
-        Arena.DrawScene(match, characters[0], characters[1]);
+        Arena.DrawScene(match, null, characters[0], characters[1]);
     }
 
     private void UpdateSelectionTile(Button button, int player)
@@ -273,16 +336,21 @@ public partial class MainWindow : Window
         CloseCharacterPicker(false);
         screen = Screen.Menu;
         ClearInput();
+        penalties = null;
         match = new Match();
         match.Players[0].X = 155;
         match.Players[1].X = 805;
         Menu.Visibility = Visibility.Visible;
-        Result.Visibility = Scoreboard.Visibility =
+        Result.Visibility = Scoreboard.Visibility = PenaltyScoreboard.Visibility =
             StatusBadge.Visibility = HelpBar.Visibility = Visibility.Collapsed;
         UpdateCharacterSelection();
     }
 
-    private void ChooseMode(object sender, RoutedEventArgs e) => Start();
+    private void ChooseMode(object sender, RoutedEventArgs e)
+    {
+        mode = Enum.Parse<Mode>((string)((Button)sender).Tag);
+        Start();
+    }
 
     private void Replay(object sender, RoutedEventArgs e) => Start();
 
@@ -294,7 +362,10 @@ public partial class MainWindow : Window
         timeToSimulate = 0;
         lastFrame = null;
         match = new Match();
+        penalties = null;
         screen = Screen.Match;
+        if (mode is Mode.PenaltyLocal)
+            StartPenalties();
 
         Menu.Visibility = Result.Visibility = Visibility.Collapsed;
         HelpBar.Visibility = Visibility.Visible;
@@ -302,14 +373,30 @@ public partial class MainWindow : Window
         Draw();
     }
 
-    private void Finish()
+    private void StartPenalties()
+    {
+        ClearInput();
+        penalties = new PenaltyGame();
+        screen = Screen.Penalty;
+    }
+
+    private void Finish(int winner)
     {
         screen = Screen.Result;
         ClearInput();
         StatusBadge.Visibility = Visibility.Collapsed;
-        WinnerText.Text = match.Goals[0] == match.Goals[1] ? "Ничья"
-            : $"Победа · {PlayerName(match.Goals[0] > match.Goals[1] ? 0 : 1)}";
-        ResultScore.Text = $"Матч  {match.Goals[0]} : {match.Goals[1]}";
+        WinnerText.Text = $"Победа · {PlayerName(winner)}";
+        string matchScore = $"Матч  {match.Goals[0]} : {match.Goals[1]}";
+        if (penalties is PenaltyGame series)
+        {
+            string penaltyScore = $"Пенальти  {series.Goals[0]} : {series.Goals[1]}";
+            ResultScore.Text = mode is Mode.MatchLocal
+                ? $"{matchScore}   /   {penaltyScore}" : penaltyScore;
+        }
+        else
+        {
+            ResultScore.Text = matchScore;
+        }
         Result.Visibility = Visibility.Visible;
     }
 }
