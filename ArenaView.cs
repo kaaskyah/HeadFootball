@@ -212,3 +212,67 @@ public sealed class ArenaView : FrameworkElement
     }
 }
 
+public sealed class PixelFrame : Decorator
+{
+    private static readonly (string Face, string Edge, string Highlight)[] Colors =
+    [
+        ("#010056", "#0232FF", "#00EEFF"),
+        ("#0232FF", "#00EEFF", "#FFFFFF"),
+        ("#00EEFF", "#FFFFFF", "#FFFFFF"),
+        ("#010056", "#9A00FF", "#FF51A2"),
+        ("#010056", "#00EEFF", "#00EEFF"),
+        ("#010056", "#FF51A2", "#FF51A2")
+    ];
+
+    public static readonly DependencyProperty VariantProperty = DependencyProperty.Register(
+        nameof(Variant), typeof(int), typeof(PixelFrame), new FrameworkPropertyMetadata(0,
+            FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public int Variant
+    {
+        get => (int)GetValue(VariantProperty);
+        set => SetValue(VariantProperty, value);
+    }
+
+    public PixelFrame() => RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight;
+        if (w < 16 || h < 16)
+            return;
+
+        var (face, edge, highlight) = Colors[Variant];
+        if (Variant >= 4)
+        {
+            DrawSteppedPlate(dc, edge, 0, 0, w, h, 3);
+            DrawSteppedPlate(dc, face, 4, 4, w - 8, h - 8, 2);
+            return;
+        }
+        DrawPlate(dc, edge, 0, 0, w, h - 3, 5);
+        DrawPlate(dc, face, 1, 1, w - 2, h - 5, 4);
+        dc.DrawRectangle(ArenaView.Paint(highlight), null, new Rect(7, 1, w - 14, 1));
+    }
+
+    private static void DrawSteppedPlate(DrawingContext dc, string color, double x, double y,
+        double width, double height, int steps)
+    {
+        const int pixel = 4;
+        for (int row = 0; row <= steps; row++)
+        {
+            int insetX = (steps - row) * pixel;
+            int insetY = row * pixel;
+            dc.DrawRectangle(ArenaView.Paint(color), null,
+                new Rect(x + insetX, y + insetY, width - 2 * insetX, height - 2 * insetY));
+        }
+    }
+
+    private static void DrawPlate(DrawingContext dc, string color, double x, double y, double w, double h, int corner)
+    {
+        Brush brush = ArenaView.Paint(color);
+        dc.DrawRectangle(brush, null, new Rect(x + corner, y, w - 2 * corner, h));
+        dc.DrawRectangle(brush, null, new Rect(x + 2, y + 2, w - 4, h - 4));
+        dc.DrawRectangle(brush, null, new Rect(x, y + corner, w, h - 2 * corner));
+    }
+}
+
