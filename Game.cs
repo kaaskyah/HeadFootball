@@ -20,6 +20,7 @@ internal sealed class Match
     private const double HeadRadius = 20;
     private const double TorsoRadius = 17;
     private const double PlayerGap = 40;
+    private const double ReliefGap = 72;
     private const double KickDuration = 0.24;
     private const double KickoffDelay = 0.75;
     private const double GoalDelay = 0.95;
@@ -44,6 +45,7 @@ internal sealed class Match
     private readonly GoalEntry[] goalEntries = new GoalEntry[2];
     private Vector velocity;
     private double delay;
+    private double reliefTime;
 
     public Match()
     {
@@ -69,7 +71,9 @@ internal sealed class Match
 
         Move(left, first, dt);
         Move(right, second, dt);
-        SeparatePlayers(PlayerGap);
+        if (reliefTime > 0)
+            reliefTime = Math.Max(0, reliefTime - dt);
+        SeparatePlayers(reliefTime > 0 ? ReliefGap : PlayerGap);
 
         Kick(left, first.KickPressed);
         Kick(right, second.KickPressed);
@@ -82,6 +86,7 @@ internal sealed class Match
             velocity.Y += Gravity * ballStep;
             Ball += velocity * ballStep;
 
+            ReleasePinchedBall();
             foreach (Player player in Players)
             {
                 Vector motion = new(player.Vx, player.Vy);
@@ -184,6 +189,7 @@ internal sealed class Match
         }
         Ball = new Vector(Width / 2, Ground - 116);
         velocity = default;
+        reliefTime = 0;
         Array.Fill(goalEntries, GoalEntry.Field);
         Scorer = null;
         delay = KickoffDelay;
@@ -230,6 +236,32 @@ internal sealed class Match
             RightGoal - 20 - gap / 2);
         left.X = center - gap / 2;
         right.X = center + gap / 2;
+    }
+
+    private void ReleasePinchedBall()
+    {
+        Player a = Players[0];
+        Player b = Players[1];
+        if (reliefTime > 0 || Math.Abs(a.Y - b.Y) > 30 ||
+            Ball.X <= Math.Min(a.X, b.X) || Ball.X >= Math.Max(a.X, b.X) ||
+            !TouchesPlayer(a) || !TouchesPlayer(b))
+            return;
+
+        // Leave room for the ball to rise past both heads while the players are still pressing in.
+        reliefTime = 0.28;
+        double momentum = velocity.X + a.Vx + b.Vx;
+        int direction = Math.Abs(momentum) >= 15 ? Math.Sign(momentum) : Random.Shared.Next(2) * 2 - 1;
+        SeparatePlayers(ReliefGap);
+        Ball = new Vector((a.X + b.X) / 2, Ball.Y);
+        velocity = new Vector((a.Vx + b.Vx) / 2 + direction * 180, Math.Min(velocity.Y, -465));
+    }
+
+    private bool TouchesPlayer(Player player)
+    {
+        double headReach = HeadRadius + BallRadius + 1;
+        double torsoReach = TorsoRadius + BallRadius + 1;
+        return (Ball - HeadCenter(player)).LengthSquared <= headReach * headReach ||
+            (Ball - TorsoCenter(player)).LengthSquared <= torsoReach * torsoReach;
     }
 
     private static Vector HeadCenter(Player player) => new(player.X + player.Facing * 2, player.Y - 63);
