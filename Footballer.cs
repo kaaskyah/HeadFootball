@@ -1,7 +1,9 @@
 namespace HeadFootball;
 
-internal readonly record struct Footballer(string Name, string Asset)
+public readonly record struct Footballer(string Name, string Asset)
 {
+    public string Face => $"pack://application:,,,/Assets/{Asset}-face.png";
+
     public static IReadOnlyList<Footballer> All { get; } =
     [
         new("Мбемо", "mbeumo"),

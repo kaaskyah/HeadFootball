@@ -3,53 +3,48 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HeadFootball"
         Title="Head Football" Width="1000" Height="606" MinWidth="720" MinHeight="450"
-        WindowStartupLocation="CenterScreen" Background="#010056" Foreground="#FFFFFF"
-        FontFamily="./Assets/#Press Start 2P" Focusable="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased">
+        WindowStartupLocation="CenterScreen" Background="#010056" Foreground="White"
+        FontFamily="./Assets/#Press Start 2P" FontSize="11" Focusable="True"
+        RenderOptions.BitmapScalingMode="NearestNeighbor" TextOptions.TextRenderingMode="Aliased">
     <Window.Resources>
-        <SolidColorBrush x:Key="NightBlue" Color="#010056" />
-        <SolidColorBrush x:Key="ElectricBlue" Color="#0232FF" />
-        <SolidColorBrush x:Key="Cyan" Color="#00EEFF" />
-        <SolidColorBrush x:Key="Magenta" Color="#FF51A2" />
-        <SolidColorBrush x:Key="Silver" Color="#B2BEBE" />
-        <LinearGradientBrush x:Key="Prism" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Offset="0" Color="#00EEFF" />
-            <GradientStop Offset="0.43" Color="#0232FF" />
-            <GradientStop Offset="0.7" Color="#9A00FF" />
-            <GradientStop Offset="1" Color="#FF51A2" />
-        </LinearGradientBrush>
-        <Style x:Key="Caption" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Silver}" />
-            <Setter Property="FontSize" Value="8" />
+        <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+        <Style x:Key="PenaltyMarksStyle" TargetType="ItemsControl">
+            <Setter Property="Margin" Value="12,6,12,0"/>
+            <Setter Property="Visibility" Value="{Binding ShowMarks, Converter={StaticResource BoolVisibility}}"/>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate><Rectangle Fill="{Binding}" Width="16" Height="16" Margin="0,3"/></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Padding" Value="11,5,11,8" />
-            <Setter Property="MinHeight" Value="37" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Width" Value="320"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Foreground" Value="White"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <local:PixelFrame x:Name="Plate" Variant="1">
-                            <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}"
-                                              TextElement.FontFamily="{TemplateBinding FontFamily}"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </local:PixelFrame>
+                        <Grid>
+                            <Image x:Name="Skin" Source="Assets/button.png" Stretch="Fill"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Plate" Property="Variant" Value="2" />
-                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{StaticResource NightBlue}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Plate" Property="Variant" Value="2" />
-                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{StaticResource NightBlue}" />
+                                <Setter TargetName="Skin" Property="Source" Value="Assets/hover.png"/>
+                                <Setter Property="Foreground" Value="#010056"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Plate" Property="Variant" Value="3" />
-                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="#FFFFFF" />
+                                <Setter TargetName="Skin" Property="Source" Value="Assets/pressed.png"/>
+                                <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -57,187 +52,64 @@
             </Setter>
         </Style>
     </Window.Resources>
-
-    <Viewbox Stretch="Uniform">
-        <Grid Width="960" Height="540" ClipToBounds="True">
-            <local:ArenaView x:Name="Arena" />
-
-            <local:PixelFrame x:Name="Scoreboard" HorizontalAlignment="Center" VerticalAlignment="Top"
-                              Margin="0,12,0,0" Width="378" Height="53">
-                <Grid Margin="6,5,6,7">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="94" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border BorderBrush="{StaticResource Cyan}" BorderThickness="3,0,0,0">
-                        <Grid Margin="8,0,8,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="LeftRole" Text="ИГРОК 1" Style="{StaticResource Caption}" />
-                                <TextBlock x:Name="LeftName" FontSize="11" Margin="0,4,0,0" />
-                            </StackPanel>
-                            <TextBlock x:Name="LeftScore" Grid.Column="1" FontSize="18"
-                                       Foreground="{StaticResource Cyan}" VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                    <Border Grid.Column="1" Background="{StaticResource ElectricBlue}">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="ScoreLabel" FontSize="8" TextAlignment="Center" />
-                            <TextBlock x:Name="Clock" FontSize="16" Margin="0,4,0,0" TextAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="2" BorderBrush="{StaticResource Magenta}" BorderThickness="0,0,3,0">
-                        <Grid Margin="8,0,8,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="RightScore" FontSize="18"
-                                       Foreground="{StaticResource Magenta}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" TextBlock.TextAlignment="Right" VerticalAlignment="Center">
-                                <TextBlock x:Name="RightRole" Style="{StaticResource Caption}" />
-                                <TextBlock x:Name="RightName" FontSize="11" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+    <Viewbox>
+        <Grid Width="960" Height="540">
+            <local:ArenaView x:Name="Arena" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+            <Grid Visibility="{Binding IsHud, Converter={StaticResource BoolVisibility}}">
+                <Grid Width="420" Height="60" VerticalAlignment="Top" Margin="0,14,0,0">
+                    <Image Source="Assets/board.png"/>
+                    <StackPanel Width="156" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LeftPlayer.Name}" Foreground="#00EEFF"/>
+                        <ItemsControl Style="{StaticResource PenaltyMarksStyle}" ItemsSource="{Binding LeftMarks}"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ClockText}" FontSize="9"/>
+                        <TextBlock Text="{Binding ScoreText}" FontSize="16" Margin="0,7,0,0"/>
+                    </StackPanel>
+                    <StackPanel Width="156" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding RightPlayer.Name}" Foreground="#FF70B7"/>
+                        <ItemsControl Style="{StaticResource PenaltyMarksStyle}" ItemsSource="{Binding RightMarks}"/>
+                    </StackPanel>
                 </Grid>
-            </local:PixelFrame>
-
-            <Grid x:Name="PenaltyScoreboard" Width="416" Height="92" Visibility="Collapsed"
-                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
-                  Background="{StaticResource NightBlue}" IsHitTestVisible="False">
-                <Canvas>
-                    <TextBlock x:Name="PenaltyTitle" Canvas.Top="0" Width="416" Text="ПЕНАЛЬТИ"
-                               FontSize="16" TextAlignment="Center" />
-                    <Polygon Canvas.Left="152" Canvas.Top="28" Fill="#255BFF"
-                             Points="24,0 88,0 88,4 100,4 100,8 108,8 108,16 112,16 112,44 108,44 108,52 100,52 100,56 88,56 88,60 24,60 24,56 12,56 12,52 4,52 4,44 0,44 0,16 4,16 4,8 12,8 12,4 24,4"
-                             RenderOptions.EdgeMode="Aliased" />
-                    <Polygon Canvas.Left="156" Canvas.Top="32" Fill="{StaticResource ElectricBlue}"
-                             Points="24,0 80,0 80,4 92,4 92,8 100,8 100,16 104,16 104,36 100,36 100,44 92,44 92,48 80,48 80,52 24,52 24,48 12,48 12,44 4,44 4,36 0,36 0,16 4,16 4,8 12,8 12,4 24,4"
-                             RenderOptions.EdgeMode="Aliased" />
-                    <Viewbox Canvas.Left="168" Canvas.Top="40" Width="80" Height="36"
-                             Stretch="Uniform" StretchDirection="DownOnly">
-                        <TextBlock x:Name="PenaltyScore" Text="0:0" FontSize="24" />
-                    </Viewbox>
-                    <local:PixelFrame Canvas.Left="0" Canvas.Top="24" Width="156" Height="64" Variant="4">
-                        <StackPanel Margin="8,8,8,6">
-                            <Viewbox Height="20" Stretch="Uniform" StretchDirection="DownOnly">
-                                <TextBlock x:Name="PenaltyLeftName" FontSize="16" />
-                            </Viewbox>
-                            <UniformGrid x:Name="LeftPenaltyAttempts" Columns="5" Width="130" Height="22" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </local:PixelFrame>
-                    <local:PixelFrame Canvas.Left="260" Canvas.Top="24" Width="156" Height="64" Variant="5">
-                        <StackPanel Margin="8,8,8,6">
-                            <Viewbox Height="20" Stretch="Uniform" StretchDirection="DownOnly">
-                                <TextBlock x:Name="PenaltyRightName" FontSize="16" />
-                            </Viewbox>
-                            <UniformGrid x:Name="RightPenaltyAttempts" Columns="5" Width="130" Height="22" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </local:PixelFrame>
-                </Canvas>
+                <Grid Visibility="{Binding IsPlaying, Converter={StaticResource BoolVisibility}}" Width="760" Height="36" VerticalAlignment="Bottom" Margin="0,0,0,12">
+                    <Image Source="Assets/help.png"/>
+                    <TextBlock Text="{Binding HelpText}" FontSize="9"/>
+                </Grid>
             </Grid>
 
-            <local:PixelFrame x:Name="StatusBadge" HorizontalAlignment="Center" VerticalAlignment="Top"
-                              Margin="0,70,0,0" MinWidth="124" Height="27">
-                <TextBlock x:Name="Status" Margin="13,0,13,3" FontSize="10"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </local:PixelFrame>
-
-            <local:PixelFrame x:Name="HelpBar" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                              Margin="0,0,0,10" Width="730" Height="32">
-                <Grid Margin="13,0,13,3">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="84" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="LeftHelp" VerticalAlignment="Center" FontSize="9" Foreground="{StaticResource Cyan}" />
-                    <TextBlock Grid.Column="1" Text="Esc · Меню" Style="{StaticResource Caption}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <TextBlock x:Name="RightHelp" Grid.Column="2" HorizontalAlignment="Right"
-                               VerticalAlignment="Center" FontSize="9" Foreground="{StaticResource Magenta}" />
-                </Grid>
-            </local:PixelFrame>
-
-            <Grid x:Name="Menu" Background="#74010056">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="442">
-                <local:PixelFrame>
-                    <StackPanel Margin="23,21,23,23">
-                        <TextBlock Text="ПИКСЕЛЬНАЯ ФУТБОЛЬНАЯ АРКАДА" Foreground="{StaticResource Silver}"
-                                   FontSize="8" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="24" HorizontalAlignment="Center" Margin="0,13,0,9">
-                            <Run Text="HEAD " /><Run Text="FOOTBALL" Foreground="{StaticResource Cyan}" />
-                        </TextBlock>
-                        <Rectangle Width="92" Height="2" Fill="{StaticResource Prism}" Margin="0,0,0,9" />
-                        <TextBlock x:Name="Matchup" Foreground="{StaticResource Silver}" FontSize="9"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="01  МАТЧ 1 НА 1" Style="{StaticResource Caption}"
-                                   Foreground="{StaticResource Cyan}" Margin="2,16,0,7" />
-                        <Button Content="Играть вдвоём" Tag="MatchLocal" Click="ChooseMode" />
-                        <TextBlock Text="02  СЕРИЯ ПЕНАЛЬТИ" Style="{StaticResource Caption}"
-                                   Foreground="{StaticResource Magenta}" Margin="2,12,0,7" />
-                        <Button Content="Играть вдвоём" Tag="PenaltyLocal" Click="ChooseMode" />
-                    </StackPanel>
-                </local:PixelFrame>
-                <local:PixelFrame x:Name="CharacterSelectionPanel" Margin="0,8,0,0"
-                                  Width="258" HorizontalAlignment="Center">
-                    <StackPanel Margin="12,12,12,15">
-                        <TextBlock Text="ВЫБОР ПЕРСОНАЖЕЙ" FontSize="9" HorizontalAlignment="Center" />
-                        <UniformGrid Columns="2" Margin="0,10,0,0" HorizontalAlignment="Center">
-                            <Button x:Name="FirstPick" Tag="0" Click="ChooseSelectionPlayer" FontSize="9"
-                                    Width="104" Height="104" Padding="4,3,4,6" Margin="3,0,3,0" />
-                            <Button x:Name="SecondPick" Tag="1" Click="ChooseSelectionPlayer" FontSize="9"
-                                    Width="104" Height="104" Padding="4,3,4,6" Margin="3,0,3,0" />
-                        </UniformGrid>
-                    </StackPanel>
-                </local:PixelFrame>
+            <Grid Visibility="{Binding IsMenu, Converter={StaticResource BoolVisibility}}" Width="440" Height="350">
+                <Image Source="Assets/panel.png"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="HEAD FOOTBALL" FontSize="23" Foreground="#00EEFF"/>
+                    <UniformGrid Columns="2" Width="344" Margin="0,22,0,16">
+                        <StackPanel>
+                            <TextBlock Text="ИГРОК 1   A/D" Foreground="#00EEFF"/>
+                            <Button Width="156" Height="64" Margin="0,10" Command="{Binding ChangeLeftCommand}">
+                                <Image Source="{Binding LeftPlayer.Face}" Height="55"/>
+                            </Button>
+                            <TextBlock Text="{Binding LeftPlayer.Name}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="ИГРОК 2   ←/→" Foreground="#FF70B7"/>
+                            <Button Width="156" Height="64" Margin="0,10" Command="{Binding ChangeRightCommand}">
+                                <Image Source="{Binding RightPlayer.Face}" Height="55"/>
+                            </Button>
+                            <TextBlock Text="{Binding RightPlayer.Name}"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <Button Content="МАТЧ 1 НА 1" Command="{Binding StartMatchCommand}"/>
+                    <Button Content="СЕРИЯ ПЕНАЛЬТИ" Margin="0,8,0,0" Command="{Binding StartSeriesCommand}"/>
                 </StackPanel>
             </Grid>
 
-            <Grid x:Name="Result" Background="#A0010056" Visibility="Collapsed">
-                <local:PixelFrame HorizontalAlignment="Center" VerticalAlignment="Center" Width="416">
-                    <StackPanel Margin="23,21,23,23">
-                        <TextBlock Text="ИГРА ОКОНЧЕНА" Foreground="{StaticResource Cyan}" FontSize="9" />
-                        <TextBlock x:Name="WinnerText" FontSize="20" Margin="0,8,0,7" />
-                        <TextBlock x:Name="ResultScore" Foreground="{StaticResource Silver}" FontSize="9"
-                                   Margin="0,0,0,16" TextWrapping="Wrap" />
-                        <UniformGrid Columns="2">
-                            <Button Content="Сыграть снова" Click="Replay" Margin="0,0,4,0" />
-                            <Button Content="В меню" Click="BackToMenu" Margin="4,0,0,0" />
-                        </UniformGrid>
-                    </StackPanel>
-                </local:PixelFrame>
-            </Grid>
-
-            <Grid x:Name="CharacterPicker" Background="#B5010056" Visibility="Collapsed"
-                  MouseDown="DismissCharacterPicker" KeyboardNavigation.TabNavigation="Cycle"
-                  KeyboardNavigation.DirectionalNavigation="Contained">
-                <local:PixelFrame Width="490" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Margin="17,14,17,18">
-                        <Grid Margin="5,0,5,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="34" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="ВЫБОР ПЕРСОНАЖА" FontSize="12" />
-                                <TextBlock x:Name="CharacterPickerPlayer" FontSize="8" Margin="0,8,0,0" />
-                            </StackPanel>
-                            <Button Grid.Column="1" Content="X" Click="CloseCharacterPickerClick"
-                                    Width="32" Height="32" MinHeight="32" Padding="3,0,3,3"
-                                    ToolTip="Закрыть (Esc)" AutomationProperties.Name="Закрыть выбор персонажа" />
-                        </Grid>
-                        <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <UniformGrid x:Name="CharacterGrid" Columns="4" HorizontalAlignment="Center" />
-                        </ScrollViewer>
-                    </StackPanel>
-                </local:PixelFrame>
+            <Grid Visibility="{Binding IsResult, Converter={StaticResource BoolVisibility}}" Width="440" Height="240">
+                <Image Source="Assets/panel.png" Stretch="Fill"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding WinnerText}" FontSize="16" Foreground="#00EEFF"/>
+                    <TextBlock Text="{Binding ResultScore}" Margin="0,18" FontSize="10"/>
+                    <Button Content="ИГРАТЬ ЕЩЁ" Command="{Binding ReplayCommand}"/>
+                    <Button Content="В МЕНЮ" Command="{Binding ShowMenuCommand}" Margin="0,8,0,0"/>
+                </StackPanel>
             </Grid>
         </Grid>
     </Viewbox>
